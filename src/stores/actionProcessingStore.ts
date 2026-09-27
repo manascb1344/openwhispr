@@ -472,7 +472,10 @@ export function runBackgroundAction(
 
       let title: string | undefined;
       if (options.allowTitleGeneration && getSettings().autoGenerateNoteTitle) {
-        const generated = await generateNoteTitle(enhanced, modelId, providerOverrides);
+        const generated = await generateNoteTitle(enhanced, modelId, {
+          ...providerOverrides,
+          requestId: runId,
+        });
         if (generated) title = generated;
       }
 
@@ -518,7 +521,10 @@ export function runBackgroundAction(
  */
 export function cancelAction(noteId: number): void {
   const runId = activeRuns.get(noteId);
-  if (runId) void window.electronAPI?.cancelLocalReasoning?.(runId);
+  if (runId) {
+    void window.electronAPI?.cancelLocalReasoning?.(runId);
+    reasoningService.cancelRequest(runId);
+  }
   activeRuns.delete(noteId);
   processingFlags.set(noteId, false);
   const timer = successTimers.get(noteId);

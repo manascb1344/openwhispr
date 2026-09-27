@@ -1,6 +1,6 @@
 import type { InferenceProvider } from "./types";
 import { TOKEN_LIMITS } from "../../../config/constants";
-import { withRetry, createApiRetryStrategy } from "../../../utils/retry";
+import { withRetry, createApiRetryStrategy, httpError } from "../../../utils/retry";
 import logger from "../../../utils/logger";
 import {
   applyChatCompletionsParams,
@@ -17,7 +17,7 @@ import { wrapCleanupTranscript } from "../../../config/prompts";
 
 export const tinfoilProvider: InferenceProvider = {
   id: "tinfoil",
-  async call({ text, model, agentName, config, ctx }) {
+  async call({ text, model, agentName, config, ctx, signal }) {
     logger.logReasoning("TINFOIL_START", { model, agentName });
 
     const apiKey = await ctx.getApiKey("tinfoil");
@@ -51,15 +51,31 @@ export const tinfoilProvider: InferenceProvider = {
     const timeoutSeconds = getLlmRequestTimeoutSeconds({ scope: config.inferenceScope });
     const response = await withRetry(async () => {
       try {
+        // The SDK accepts an AbortSignal: tinfoil@1.1.8 re-exports the OpenAI
+        // SDK's RequestOptions (openai@6.45.0 internal/request-options.d.ts
+        // declares `signal?: AbortSignal | undefined | null`), and the client
+        // short-circuits an already-aborted signal with APIUserAbortError
+        // before the request is sent. Mid-flight the encrypted EHBP transport
+        // drops the signal at the network layer, so true network abort stays
+        // best-effort and discard-later remains the safety net.
         return await client.chat.completions.create(requestBody as any, {
           timeout: timeoutSeconds * 1000,
           maxRetries: 0,
+          signal,
         });
       } catch (error) {
         // The SDK reports an expired deadline as a connection error, which
         // withRetry would otherwise treat as a network drop and re-send.
         if ((error as Error).name === "APIConnectionTimeoutError") {
           throw llmRequestTimeoutError(timeoutSeconds);
+        }
+        // An abort is not a transient fault: APIUserAbortError carries no
+        // HTTP status, so without a status the retry strategy would re-send a
+        // cancelled request. Classify it as a client-cancelled error (mirrors
+        // the openai/gemini providers); the store's isCancelled() guard
+        // swallows the rejection and persists nothing.
+        if (signal?.aborted) {
+          throw httpError("Request cancelled", 499);
         }
         throw error;
       }

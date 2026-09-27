@@ -22,6 +22,7 @@ async function loadStore(
   const updates = [];
   const budgetCalls = [];
   const cancelledRequests = [];
+  const cancelledReasoningRequests = [];
   installBrowserGlobals(t, {
     // The real settings store reads the route from storage at load time.
     initialStorage: { noteFormattingMode: mode, noteFormattingUseLocal: "true", ...storage },
@@ -65,6 +66,9 @@ async function loadStore(
             }
             return "# Part notes " + calls.length + "\\n- decided things";
           },
+          cancelRequest: (requestId) => {
+            globalThis.__cancelRequestCalls.push(requestId);
+          },
         };
       `,
       "/utils/generateTitle": `export const generateNoteTitle = async () => undefined;`,
@@ -73,15 +77,17 @@ async function loadStore(
   globalThis.__processTextCalls = calls;
   globalThis.__failFirst = failFirst;
   globalThis.__processTextResponse = processText;
+  globalThis.__cancelRequestCalls = cancelledReasoningRequests;
   t.after(() => {
     delete globalThis.__processTextCalls;
     delete globalThis.__failFirst;
     delete globalThis.__processTextResponse;
     delete globalThis.__cancelAfter;
+    delete globalThis.__cancelRequestCalls;
   });
 
   const store = await vite.ssrLoadModule("/stores/actionProcessingStore.ts");
-  return { store, calls, updates, budgetCalls, cancelledRequests };
+  return { store, calls, updates, budgetCalls, cancelledRequests, cancelledReasoningRequests };
 }
 
 async function waitFor(predicate, label) {
@@ -219,6 +225,18 @@ test("cancelling aborts the run's local request in flight by its id", async (t) 
   assert.equal(typeof requestId, "string");
   assert.equal(calls[0].config.requestId, requestId, "every request of a run carries its id");
   assert.deepEqual(cancelledRequests, [requestId]);
+});
+
+test("cancelling a run also aborts cloud/self-hosted routes via reasoningService.cancelRequest", async (t) => {
+  const { store, calls, updates, cancelledRequests, cancelledReasoningRequests } = await loadStore(t, { failFirst: true });
+  globalThis.__cancelAfter = { after: 2, cancel: () => store.cancelAction(33) };
+  run(store, 33, longMaterial(400));
+  await waitFor(() => cancelledRequests.length > 0, "the local abort");
+  const requestId = calls[1].config.requestId;
+  assert.equal(typeof requestId, "string");
+  assert.deepEqual(cancelledRequests, [requestId], "cancelLocalReasoning called with runId");
+  assert.deepEqual(cancelledReasoningRequests, [requestId], "reasoningService.cancelRequest called with the same runId");
+  assert.equal(updates.length, 0, "nothing persisted");
 });
 
 test("progress advances once per part and ends on the final pass", async (t) => {

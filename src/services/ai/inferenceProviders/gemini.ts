@@ -48,7 +48,7 @@ const minimalThinking: Record<string, GeminiGenerationConfig["thinkingConfig"]> 
 export const geminiProvider: InferenceProvider = {
   id: "gemini",
   supportsImages: true,
-  async call({ text, model, agentName, config, ctx }) {
+  async call({ text, model, agentName, config, ctx, signal }) {
     logger.logReasoning("GEMINI_START", { model, agentName, hasApiKey: false });
     const apiKey = await ctx.getApiKey("gemini");
     logger.logReasoning("GEMINI_API_KEY", { hasApiKey: !!apiKey, keyLength: apiKey?.length || 0 });
@@ -103,6 +103,7 @@ export const geminiProvider: InferenceProvider = {
       });
 
       const controller = new AbortController();
+      const combined = AbortSignal.any([signal, controller.signal].filter(Boolean));
       const timeoutSeconds = getLlmRequestTimeoutSeconds({ scope: config.inferenceScope });
       const timeoutId = setTimeout(() => controller.abort(), timeoutSeconds * 1000);
       try {
@@ -110,7 +111,7 @@ export const geminiProvider: InferenceProvider = {
           method: "POST",
           headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
           body: JSON.stringify(requestBody),
-          signal: controller.signal,
+          signal: combined,
         });
 
         if (!res.ok) {
@@ -146,6 +147,7 @@ export const geminiProvider: InferenceProvider = {
         return jsonResponse;
       } catch (error) {
         if ((error as Error).name === "AbortError") {
+          if (signal?.aborted) throw httpError("Request cancelled", 499);
           throw llmRequestTimeoutError(timeoutSeconds);
         }
         throw error;

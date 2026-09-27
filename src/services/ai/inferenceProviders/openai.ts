@@ -138,7 +138,7 @@ async function detectServerType(base: string): Promise<void> {
 export const openaiProvider: InferenceProvider = {
   id: "openai",
   supportsImages: true,
-  async call({ text, model, agentName, config, ctx }) {
+  async call({ text, model, agentName, config, ctx, signal }) {
     const resolvedProvider = config.provider || getSettings().cleanupProvider || "";
     const isCustomProvider = resolvedProvider === "custom";
     const isOpenRouter = resolvedProvider === "openrouter";
@@ -230,6 +230,7 @@ export const openaiProvider: InferenceProvider = {
 
       for (const { url: endpoint, type } of endpointCandidates) {
         const controller = new AbortController();
+        const combined = AbortSignal.any([signal, controller.signal].filter(Boolean));
         const timeoutSeconds = getLlmRequestTimeoutSeconds({ scope: config.inferenceScope });
         const timeoutId = setTimeout(() => controller.abort(), timeoutSeconds * 1000);
         try {
@@ -283,7 +284,7 @@ export const openaiProvider: InferenceProvider = {
                   ...openCodeHeaders,
                 },
                 body: JSON.stringify(requestBody),
-                signal: controller.signal,
+                signal: combined,
               }),
             requestBody,
             (details) => logger.logReasoning("OPENAI_PARAM_FALLBACK", { endpoint, ...details })
@@ -316,6 +317,7 @@ export const openaiProvider: InferenceProvider = {
           return res.json();
         } catch (error) {
           if ((error as Error).name === "AbortError") {
+            if (signal?.aborted) throw httpError("Request cancelled", 499);
             throw llmRequestTimeoutError(timeoutSeconds);
           }
           lastError = error as Error;

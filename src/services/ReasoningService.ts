@@ -337,6 +337,14 @@ class ReasoningService extends BaseReasoningService {
       }
       const controller = new AbortController();
       this.activeRequestControllers.add(controller);
+      // Register the per-attempt controller under the requestId so
+      // cancelRequest(requestId) can abort this specific fetch. Re-registered
+      // every attempt; cleared in the finally below. When no requestId is set
+      // (e.g. dictation cleanup without a run) the map is untouched.
+      const requestId = config.requestId;
+      if (requestId) {
+        this.requestAbortControllers.set(requestId, controller);
+      }
       const timeoutSeconds = getLlmRequestTimeoutSeconds({ scope: config.inferenceScope });
       const timeoutId = setTimeout(() => controller.abort(), timeoutSeconds * 1000);
       try {
@@ -398,7 +406,16 @@ class ReasoningService extends BaseReasoningService {
         return jsonResponse;
       } catch (error) {
         if ((error as Error).name === "AbortError") {
+          // Sender-wide cancel (cancelAllRequests bumps the generation).
           if (requestGeneration !== this.requestCancellationGeneration) {
+            throw httpError("Request cancelled", 499);
+          }
+          // Per-request cancel: cancelRequest aborts the controller AND deletes
+          // the map entry before the abort propagates here. A timeout leaves
+          // the entry intact, so its presence distinguishes the two. 499 is
+          // non-retryable (createApiRetryStrategy only retries 408/429/5xx),
+          // so the retry loop stops instead of starting a fresh attempt.
+          if (requestId && this.requestAbortControllers.get(requestId) !== controller) {
             throw httpError("Request cancelled", 499);
           }
           throw llmRequestTimeoutError(timeoutSeconds);
@@ -407,6 +424,9 @@ class ReasoningService extends BaseReasoningService {
       } finally {
         clearTimeout(timeoutId);
         this.activeRequestControllers.delete(controller);
+        if (requestId) {
+          this.requestAbortControllers.delete(requestId);
+        }
       }
     }, createApiRetryStrategy());
 
