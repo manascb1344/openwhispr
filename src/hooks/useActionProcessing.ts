@@ -21,6 +21,8 @@ export function useActionProcessing(noteId: number | null) {
     status: state,
     actionName,
     progress,
+    modelLabel,
+    providerLabel,
   } = useActionProcessingStore(useShallow((s) => selectNoteActionState(s, noteId)));
 
   const runAction = useCallback(
@@ -39,5 +41,13 @@ export function useActionProcessing(noteId: number | null) {
     if (noteId != null) storeCancelAction(noteId);
   }, [noteId]);
 
-  return { state, actionName, progress: progress ?? null, runAction, cancel };
+  return {
+    state,
+    actionName,
+    progress: progress ?? null,
+    modelLabel: modelLabel ?? null,
+    providerLabel: providerLabel ?? null,
+    runAction,
+    cancel,
+  };
 }

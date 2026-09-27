@@ -3201,6 +3201,7 @@
       "selectAction": "Seleccionar acción",
       "done": "Listo",
       "chunkProgress": "Parte {{step}} de {{total}}",
+      "runningWith": "Resumiendo con {{model}} vía {{provider}}",
       "emptyReply": "El modelo devolvió una respuesta vacía. Vuelve a intentarlo o elige otro modelo.",
       "builtin": {
         "generateNotes": {

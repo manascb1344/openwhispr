@@ -11,6 +11,9 @@ interface ActionProcessingOverlayProps {
   actionName: string | null;
   /** Set while a long note is summarised in parts. */
   progress?: NoteActionProgress | null;
+  /** Resolved once at run start; names the model + provider actually running (#2258). */
+  modelLabel?: string | null;
+  providerLabel?: string | null;
   /** Offered while processing: a run in parts takes minutes, and only quitting stopped it before. */
   onCancel?: () => void;
 }
@@ -19,6 +22,8 @@ export default function ActionProcessingOverlay({
   state,
   actionName,
   progress = null,
+  modelLabel = null,
+  providerLabel = null,
   onCancel,
 }: ActionProcessingOverlayProps) {
   const { t } = useTranslation();
@@ -97,6 +102,11 @@ export default function ActionProcessingOverlay({
         ) : (
           <>
             <span className="text-xs font-medium text-accent/70 tracking-tight">{actionName}</span>
+            {modelLabel && providerLabel ? (
+              <span className="text-[11px] text-accent/50 tracking-tight">
+                {t("notes.actions.runningWith", { model: modelLabel, provider: providerLabel })}
+              </span>
+            ) : null}
             {progress ? (
               <span className="text-[11px] text-accent/50 tracking-tight">
                 {t("notes.actions.chunkProgress", { step: progress.step, total: progress.total })}

@@ -9,6 +9,7 @@ import {
 } from "../helpers/builtinActions";
 import reasoningService from "../services/ReasoningService";
 import { getSettings, selectResolvedNoteFormatting } from "./settingsStore";
+import { getProviderDisplayName, getReasoningModelLabel } from "../models/ModelRegistry";
 import { appendDictionarySuffix } from "../config/prompts";
 import { generateNoteTitle } from "../utils/generateTitle";
 import { buildNoteFormattingOverrides } from "../helpers/noteFormattingOverrides";
@@ -57,6 +58,9 @@ export interface NoteActionState {
   actionName: string | null;
   /** Set while a long note is summarised in parts: "Part 2 of 5". */
   progress?: NoteActionProgress | null;
+  /** Display labels resolved once at run start; the overlay shows them while processing (#2258). */
+  modelLabel?: string | null;
+  providerLabel?: string | null;
 }
 
 /** The pieces a note action is built from, so a long one can be split along the transcript. */
@@ -420,7 +424,25 @@ export function runBackgroundAction(
   activeRuns.set(noteId, runId);
   const isCancelled = () => activeRuns.get(noteId) !== runId;
   processingFlags.set(noteId, true);
-  setNoteState(noteId, { status: "processing", actionName: action.name, progress: null });
+  // Which model + provider the run will actually answer with, resolved once
+  // here so the overlay can name them while processing (#2258: the reporter
+  // could not tell which model was running). The route mirrors
+  // buildNoteFormattingOverrides so the label matches the request, not the
+  // settings tab.
+  const runProvider = options.isCloudMode
+    ? "openwhispr"
+    : noteFormatting.mode === "local"
+      ? "local"
+      : noteFormatting.provider || noteFormatting.mode;
+  const modelLabel = getReasoningModelLabel(modelId || noteFormatting.model);
+  const providerLabel = getProviderDisplayName(runProvider);
+  setNoteState(noteId, {
+    status: "processing",
+    actionName: action.name,
+    progress: null,
+    modelLabel,
+    providerLabel,
+  });
 
   (async () => {
     try {

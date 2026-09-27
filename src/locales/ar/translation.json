@@ -1832,6 +1832,7 @@
     "actions": {
       "done": "تم",
       "chunkProgress": "الجزء {{step}} من {{total}}",
+      "runningWith": "جارٍ التلخيص باستخدام {{model}} عبر {{provider}}",
       "emptyReply": "أعاد النموذج ردًا فارغًا. حاول مرة أخرى، أو اختر نموذجًا آخر.",
       "manage": "إدارة الإجراءات...",
       "manageTitle": "إجراءات مخصصة",

@@ -3148,6 +3148,7 @@
       "selectAction": "Seleziona azione",
       "done": "Fatto",
       "chunkProgress": "Parte {{step}} di {{total}}",
+      "runningWith": "Sintesi con {{model}} tramite {{provider}}",
       "emptyReply": "Il modello ha restituito una risposta vuota. Riprova o scegli un altro modello.",
       "builtin": {
         "generateNotes": {

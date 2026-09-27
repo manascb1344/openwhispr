@@ -3490,6 +3490,7 @@
     "actions": {
       "done": "Terminé",
       "chunkProgress": "Partie {{step}} sur {{total}}",
+      "runningWith": "Résumé avec {{model}} via {{provider}}",
       "emptyReply": "Le modèle a renvoyé une réponse vide. Réessayez ou choisissez un autre modèle.",
       "manage": "Gérer les actions...",
       "manageTitle": "Actions personnalisées",

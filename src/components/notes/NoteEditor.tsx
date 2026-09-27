@@ -200,6 +200,9 @@ interface NoteEditorProps {
   actionName?: string | null;
   actionProgress?: NoteActionProgress | null;
   onCancelAction?: () => void;
+  /** Resolved at run start; the overlay names them while the action runs (#2258). */
+  actionModelLabel?: string | null;
+  actionProviderLabel?: string | null;
   diarizationSessionId?: string | null;
   onLiveSpeakerLock?: (speakerId: string, displayName: string) => void;
   sessionDiarizationEnabled?: boolean;
@@ -235,6 +238,8 @@ export default function NoteEditor({
   actionName,
   actionProgress,
   onCancelAction,
+  actionModelLabel,
+  actionProviderLabel,
   diarizationSessionId,
   onLiveSpeakerLock,
   sessionDiarizationEnabled,
@@ -1237,6 +1242,8 @@ export default function NoteEditor({
             state={actionProcessingState ?? "idle"}
             actionName={actionName ?? null}
             progress={actionProgress ?? null}
+            modelLabel={actionModelLabel ?? null}
+            providerLabel={actionProviderLabel ?? null}
             onCancel={onCancelAction}
           />
           <div

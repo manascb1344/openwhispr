@@ -45,6 +45,30 @@ test("a running action offers a cancel control", async (t) => {
   assert.match(html, /<button[^>]*>common\.cancel</);
 });
 
+test("a running action shows which model and provider are summarising", async (t) => {
+  const html = await renderOverlay(t, {
+    state: "processing",
+    actionName: "Generate Notes",
+    modelLabel: "GPT-5.2",
+    providerLabel: "OpenAI",
+  });
+
+  assert.match(html, />notes\.actions\.runningWith</);
+});
+
+test("no model/provider line without labels or in success", async (t) => {
+  const withoutLabels = await renderOverlay(t, { state: "processing", actionName: "Generate Notes" });
+  assert.doesNotMatch(withoutLabels, /runningWith/);
+
+  const success = await renderOverlay(t, {
+    state: "success",
+    actionName: "Generate Notes",
+    modelLabel: "GPT-5.2",
+    providerLabel: "OpenAI",
+    onCancel: () => {},
+  });
+  assert.doesNotMatch(success, /runningWith/);
+});
 test("the success state offers no cancel control", async (t) => {
   const html = await renderOverlay(t, {
     state: "success",

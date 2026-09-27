@@ -564,6 +564,8 @@ export default function PersonalNotesView({
     state: actionProcessingState,
     actionName,
     progress: actionProgress,
+    modelLabel: actionModelLabel,
+    providerLabel: actionProviderLabel,
     runAction,
     cancel: cancelAction,
   } = useActionProcessing(activeNoteId ?? null);
@@ -804,6 +806,8 @@ export default function PersonalNotesView({
               actionName={actionName}
               actionProgress={actionProgress}
               onCancelAction={cancelAction}
+              actionModelLabel={actionModelLabel}
+              actionProviderLabel={actionProviderLabel}
               onGenerateSummary={generateSummary}
               actionPicker={
                 <ActionPicker

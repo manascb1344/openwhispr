@@ -3148,6 +3148,7 @@
       "selectAction": "选择操作",
       "done": "完成",
       "chunkProgress": "第 {{step}} 部分，共 {{total}} 部分",
+      "runningWith": "正在使用 {{model}}（通过 {{provider}}）生成摘要",
       "emptyReply": "模型返回了空回复。请重试，或选择其他模型。",
       "builtin": {
         "generateNotes": {
