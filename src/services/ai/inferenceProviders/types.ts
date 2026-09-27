@@ -29,6 +29,8 @@ export interface ProviderCallParams {
   agentName: string | null;
   config: ReasoningConfig;
   ctx: ProviderContext;
+  /** Optional abort signal for per-request cancellation (keyed by config.requestId). */
+  signal?: AbortSignal;
 }
 
 export interface InferenceProvider {

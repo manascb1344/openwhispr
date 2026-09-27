@@ -114,6 +114,7 @@ class ReasoningService extends BaseReasoningService {
   private cacheCleanupStop: (() => void) | undefined;
   private streamAbortController: AbortController | null = null;
   private activeRequestControllers = new Set<AbortController>();
+  private requestAbortControllers = new Map<string, AbortController>();
   private activeCloudStream: { requestId: string; cancel: () => void } | null = null;
   private cloudOperationGeneration = 0;
   private requestCancellationGeneration = 0;
@@ -515,6 +516,11 @@ class ReasoningService extends BaseReasoningService {
     }
 
     const startTime = Date.now();
+    const requestId = dispatchConfig.requestId;
+    const abortController = requestId ? new AbortController() : undefined;
+    if (requestId && abortController) {
+      this.requestAbortControllers.set(requestId, abortController);
+    }
     try {
       const result = await handler.call({
         text,
@@ -522,6 +528,7 @@ class ReasoningService extends BaseReasoningService {
         agentName,
         config: dispatchConfig,
         ctx: this.providerContext,
+        ...(abortController ? { signal: abortController.signal } : {}),
       });
 
       if (validateCleanup) assertValidCleanupOutput(text, result);
@@ -541,6 +548,10 @@ class ReasoningService extends BaseReasoningService {
         error: (error as Error).message,
       });
       throw error;
+    } finally {
+      if (requestId) {
+        this.requestAbortControllers.delete(requestId);
+      }
     }
   }
 
@@ -995,6 +1006,19 @@ class ReasoningService extends BaseReasoningService {
       window.electronAPI?.cancelEnterpriseReasoning?.();
     }
     this.cancelActiveStream();
+  }
+
+  /**
+   * Aborts a single in-flight request by its requestId, leaving all other
+   * requests (and the chat stream) untouched. No-op when the requestId is
+   * unknown or already completed.
+   */
+  cancelRequest(requestId: string): void {
+    const controller = this.requestAbortControllers.get(requestId);
+    if (controller) {
+      controller.abort();
+      this.requestAbortControllers.delete(requestId);
+    }
   }
 
   private streamFromIPC(
