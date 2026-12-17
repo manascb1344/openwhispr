@@ -3149,6 +3149,8 @@
       "done": "完成",
       "chunkProgress": "第 {{step}} 部分，共 {{total}} 部分",
       "runningWith": "正在使用 {{model}}（透過 {{provider}}）產生摘要",
+      "cancelled": "摘要已取消",
+      "generating": "正在產生 AI 摘要…",
       "emptyReply": "模型傳回了空白回覆。請再試一次，或選擇其他模型。",
       "builtin": {
         "generateNotes": {

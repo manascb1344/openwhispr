@@ -83,7 +83,10 @@ export function shouldOfferMeetingSummary({
   hasTranscriptSegments,
   hasSummary,
   canEdit,
-  isProcessingAction,
+  // Kept in the contract for call sites, but no longer gating: the callout
+  // stays visible while a summary is being generated — the Generate button
+  // swaps to a spinner + Cancel affordance instead of hiding (#2258).
+  isProcessingAction: _isProcessingAction,
 }: {
   isRecording: boolean;
   hasTranscriptSegments: boolean;
@@ -91,7 +94,7 @@ export function shouldOfferMeetingSummary({
   canEdit: boolean;
   isProcessingAction: boolean;
 }): boolean {
-  return !isRecording && hasTranscriptSegments && !hasSummary && canEdit && !isProcessingAction;
+  return !isRecording && hasTranscriptSegments && !hasSummary && canEdit;
 }
 
 // Folder scopes get the folder-specific empty title; space roots keep the generic one.

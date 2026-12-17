@@ -46,7 +46,7 @@ const MAX_PART_TOKENS = 12288;
 const MAX_REDUCE_ROUNDS = 3;
 const MAX_SPLIT_DEPTH = 3;
 
-export type ActionProcessingStatus = "idle" | "processing" | "success";
+export type ActionProcessingStatus = "idle" | "processing" | "success" | "cancelled";
 
 export interface NoteActionProgress {
   step: number;
@@ -89,6 +89,10 @@ interface ActionProcessingStoreState {
 const activeRuns = new Map<number, string>();
 const processingFlags = new Map<number, boolean>();
 const successTimers = new Map<number, NodeJS.Timeout>();
+const cancelledTimers = new Map<number, NodeJS.Timeout>();
+// How long the "Summary cancelled" confirmation lingers before the state
+// clears back to idle (#2258).
+const CANCELLED_CONFIRM_MS = 1500;
 
 const IDLE_STATE: NoteActionState = { status: "idle", actionName: null };
 
@@ -406,6 +410,15 @@ export function runBackgroundAction(
 ): void {
   if (processingFlags.get(noteId)) return;
 
+  // A run cancelled moments ago may still be inside its "cancelled"
+  // confirmation window; a fresh run supersedes it and must not be wiped
+  // when the stale timer fires.
+  const staleCancelledTimer = cancelledTimers.get(noteId);
+  if (staleCancelledTimer) {
+    clearTimeout(staleCancelledTimer);
+    cancelledTimers.delete(noteId);
+  }
+
   const modelId = options.modelId;
   if (!modelId && !options.isCloudMode) {
     pushErrorEvent({ noteId, message: labels.noModel });
@@ -540,6 +553,9 @@ export function runBackgroundAction(
 /**
  * Aborts the run's local request in flight, which would otherwise hold the one
  * local model slot for minutes. Other routes finish and are discarded.
+ *
+ * The note then sits in a brief "cancelled" confirmation state (#2258) before
+ * clearing back to idle, mirroring how success lingers before cleanup.
  */
 export function cancelAction(noteId: number): void {
   const runId = activeRuns.get(noteId);
@@ -554,7 +570,16 @@ export function cancelAction(noteId: number): void {
     clearTimeout(timer);
     successTimers.delete(noteId);
   }
-  clearNoteState(noteId);
+  setNoteState(noteId, { status: "cancelled", actionName: null, progress: null });
+  const cancelledTimer = setTimeout(() => {
+    cancelledTimers.delete(noteId);
+    // A run started again during the window must not be wiped by the stale
+    // timer: only clear a state that is still "cancelled".
+    if (useActionProcessingStore.getState().noteStates[noteId]?.status === "cancelled") {
+      clearNoteState(noteId);
+    }
+  }, CANCELLED_CONFIRM_MS);
+  cancelledTimers.set(noteId, cancelledTimer);
 }
 
 export function consumeErrorEvents(): ActionErrorEvent[] {

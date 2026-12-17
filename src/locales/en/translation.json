@@ -3491,6 +3491,8 @@
       "done": "Done",
       "chunkProgress": "Part {{step}} of {{total}}",
       "runningWith": "Summarising with {{model}} via {{provider}}",
+      "cancelled": "Summary cancelled",
+      "generating": "Generating AI summary…",
       "emptyReply": "The model returned an empty reply. Try again, or pick a different model.",
       "manage": "Manage Actions...",
       "manageTitle": "Custom Actions",

@@ -1270,12 +1270,36 @@ export default function NoteEditor({
             onInputFocus={handleChatInputFocus}
             actionPicker={isRecording || !canEditNote ? undefined : actionPicker}
             callout={
-              showSummaryCallout && (
+              showSummaryCallout &&
+              (actionProcessingState === "processing" ? (
+                // The callout stays put while the summary is generated: the
+                // Generate button becomes a spinner + Cancel so the run can be
+                // stopped without the offer vanishing (#2258).
+                <>
+                  <span className="flex h-9 items-center gap-2 text-sm text-foreground/60">
+                    <Loader2 size={14} className="animate-spin" />
+                    {t("notes.actions.generating")}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-9 gap-1.5 px-3 text-sm"
+                    onClick={onCancelAction}
+                  >
+                    {t("common.cancel")}
+                  </Button>
+                </>
+              ) : actionProcessingState === "cancelled" ? (
+                <div className="flex h-9 items-center gap-2 rounded-full bg-surface-3 px-4 text-sm text-foreground/60 dark:bg-surface-2">
+                  {t("notes.actions.cancelled")}
+                </div>
+              ) : (
                 <Button className="h-9 gap-2 px-4 text-sm" onClick={onGenerateSummary}>
                   <AlignLeft size={16} />
                   {t("notes.editor.generateSummary")}
                 </Button>
-              )
+              ))
             }
             hideInput={chatMode !== "hidden"}
           />

@@ -210,9 +210,13 @@ test("cancelling between parts stops further requests and saves nothing", async 
   assert.equal(calls.length, 2);
   assert.equal(updates.length, 0);
   assert.equal(
-    store.useActionProcessingStore.getState().noteStates[6],
-    undefined,
-    "the cancelled run writes no progress back into the cleared slot"
+    store.useActionProcessingStore.getState().noteStates[6]?.status,
+    "cancelled",
+    "the cancelled run leaves a brief confirmation state, not a progress write-back"
+  );
+  await waitFor(
+    () => store.useActionProcessingStore.getState().noteStates[6] === undefined,
+    "the cancelled confirmation to clear back to idle"
   );
 });
 

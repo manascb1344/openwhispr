@@ -39,6 +39,17 @@ function collectEditorValues(tree) {
   return out;
 }
 
+// Element nodes whose single text child equals `text` (the harness renders
+// i18n keys verbatim, so matches run on the keys).
+function nodesWithText(tree, text) {
+  const out = [];
+  walk(tree, (node) => {
+    if (node.props.children === text) out.push(node);
+  });
+  return out;
+}
+
+
 function activeSegment(segments) {
   // The active tab is the one rendered with the full-strength label colour;
   // the inactive ones get text-foreground/60.
@@ -101,7 +112,7 @@ const NOTE = {
 
 const ENHANCEMENT = { content: NOTE.enhanced_content, isStale: false, onChange() {} };
 
-function baseProps(enhancement) {
+function baseProps(enhancement, overrides = {}) {
   return {
     note: { ...NOTE, enhanced_content: enhancement ? enhancement.content : null },
     onTitleChange() {},
@@ -112,6 +123,7 @@ function baseProps(enhancement) {
     onStartRecording() {},
     onStopRecording() {},
     enhancement,
+    ...overrides,
   };
 }
 
@@ -179,18 +191,18 @@ async function loadNoteEditor(t) {
   const NoteEditor = mod.default;
 
   const renders = [];
-  function Harness({ enhancement }) {
+  function Harness({ enhancement, overrides }) {
     // Run the real component body + hooks under React's lifecycle without
     // mounting host elements (the harness DOM has no layout), then assert on
     // the tree it returned.
-    renders.push(NoteEditor(baseProps(enhancement)));
+    renders.push(NoteEditor(baseProps(enhancement, overrides)));
     return null;
   }
 
   const root = createRoot(container);
-  const render = (enhancement) =>
+  const render = (enhancement, overrides) =>
     React.act(async () => {
-      root.render(React.createElement(Harness, { enhancement }));
+      root.render(React.createElement(Harness, { enhancement, overrides }));
     });
   const click = (value) =>
     React.act(async () => {
@@ -278,6 +290,110 @@ test("hides the highlight instead of freezing it when no tab matches the selecti
     highlightStyle(latest()),
     { width: 90, height: 26, transform: "translateX(102px)", opacity: 0 },
     "the highlight fades in place rather than staying lit over nothing"
+  );
+
+  await unmount();
+});
+
+// The summary callout (#2258): a finished recording with a transcript but no
+// summary offers to generate one, stays visible while it generates (spinner +
+// Cancel), and shows a brief cancelled confirmation after cancel. The harness
+// renders i18n keys verbatim, so matches run on the keys.
+
+const MEETING_NOTE = {
+  ...NOTE,
+  transcript: JSON.stringify([{ text: "We agreed to ship on Friday.", source: "mic" }]),
+};
+
+const CALLOUT_BASE = {
+  note: MEETING_NOTE,
+  onGenerateSummary() {},
+  onCancelAction() {},
+};
+
+// The callout's Cancel is the h-9 button; the overlay offers a second Cancel
+// (h-6) as a separate affordance, so scope the match to the callout.
+function calloutCancelButtons(tree) {
+  return nodesWithText(tree, "common.cancel").filter((node) =>
+    String(node.props.className ?? "").includes("h-9")
+  );
+}
+
+test("the summary callout stays visible with a spinner + Cancel while generating", async (t) => {
+  const { render, latest, unmount } = await loadNoteEditor(t);
+  await render(undefined, {
+    ...CALLOUT_BASE,
+    actionProcessingState: "processing",
+  });
+
+  const tree = latest();
+  assert.ok(
+    nodesWithText(tree, "notes.actions.generating").length > 0,
+    "the callout shows the generating label instead of hiding"
+  );
+  assert.ok(
+    nodesWithText(tree, "notes.editor.generateSummary").length === 0,
+    "the Generate button is replaced while generating"
+  );
+  assert.equal(calloutCancelButtons(tree).length, 1, "the callout offers one Cancel");
+  assert.equal(
+    typeof calloutCancelButtons(tree)[0].props.onClick,
+    "function",
+    "the Cancel is wired to the cancel handler"
+  );
+
+  await unmount();
+});
+
+test("the summary callout returns to Generate after success", async (t) => {
+  const { render, latest, unmount } = await loadNoteEditor(t);
+  await render(undefined, {
+    ...CALLOUT_BASE,
+    actionProcessingState: "success",
+  });
+
+  const tree = latest();
+  assert.ok(
+    nodesWithText(tree, "notes.editor.generateSummary").length > 0,
+    "the Generate button is back after success"
+  );
+  assert.equal(
+    nodesWithText(tree, "notes.actions.generating").length,
+    0,
+    "no generating label in success"
+  );
+
+  await unmount();
+});
+
+test("cancelling shows a brief confirmation then returns to the Generate button", async (t) => {
+  const { render, latest, unmount } = await loadNoteEditor(t);
+  await render(undefined, {
+    ...CALLOUT_BASE,
+    actionProcessingState: "cancelled",
+  });
+
+  assert.ok(
+    nodesWithText(latest(), "notes.actions.cancelled").length > 0,
+    "the cancelled confirmation is shown"
+  );
+  assert.equal(
+    nodesWithText(latest(), "notes.actions.generating").length,
+    0,
+    "no generating label while cancelled"
+  );
+
+  // Back to idle (the store clears the cancelled state after ~1.5s): the
+  // callout offers Generate again.
+  await render(undefined, { ...CALLOUT_BASE, actionProcessingState: "idle" });
+  assert.equal(
+    nodesWithText(latest(), "notes.actions.cancelled").length,
+    0,
+    "the confirmation clears when idle"
+  );
+  assert.ok(
+    nodesWithText(latest(), "notes.editor.generateSummary").length > 0,
+    "Generate is offered again once idle"
   );
 
   await unmount();

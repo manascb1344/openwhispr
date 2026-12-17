@@ -3149,6 +3149,8 @@
       "done": "Fatto",
       "chunkProgress": "Parte {{step}} di {{total}}",
       "runningWith": "Sintesi con {{model}} tramite {{provider}}",
+      "cancelled": "Riepilogo annullato",
+      "generating": "Generazione del riepilogo in corso…",
       "emptyReply": "Il modello ha restituito una risposta vuota. Riprova o scegli un altro modello.",
       "builtin": {
         "generateNotes": {

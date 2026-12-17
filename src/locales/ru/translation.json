@@ -3169,6 +3169,8 @@
       "done": "Готово",
       "chunkProgress": "Часть {{step}} из {{total}}",
       "runningWith": "Суммирование с {{model}} через {{provider}}",
+      "cancelled": "Сводка отменена",
+      "generating": "Создание сводки…",
       "emptyReply": "Модель вернула пустой ответ. Попробуйте снова или выберите другую модель.",
       "builtin": {
         "generateNotes": {

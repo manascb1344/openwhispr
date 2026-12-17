@@ -3149,6 +3149,8 @@
       "done": "Concluído",
       "chunkProgress": "Parte {{step}} de {{total}}",
       "runningWith": "Resumindo com {{model}} via {{provider}}",
+      "cancelled": "Resumo cancelado",
+      "generating": "Gerando resumo de IA…",
       "emptyReply": "O modelo retornou uma resposta vazia. Tente novamente ou escolha outro modelo.",
       "builtin": {
         "generateNotes": {
